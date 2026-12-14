@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hello! Project イベントカレンダー</title>
+<style>
+  :root {
+    --bg: #faf7f2;
+    --cell-bg: #ffffff;
+    --border: #e6e0d6;
+    --accent: #d95f76;
+    --accent-soft: #fbe9ec;
+    --text: #2f2a26;
+    --muted: #8a8177;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 16px;
+    background: var(--accent);
+    color: #fff;
+  }
+  header h1 { font-size: 1.2rem; margin: 0; }
+  header button {
+    background: rgba(255,255,255,.15);
+    border: 1px solid rgba(255,255,255,.5);
+    color: #fff;
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 1rem;
+    cursor: pointer;
+  }
+  header button:hover { background: rgba(255,255,255,.3); }
+  #monthLabel { font-size: 1.15rem; min-width: 9em; text-align: center; }
+  #upcomingToggle { display: flex; align-items: center; gap: 6px; font-size: .85rem; }
+  #grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+    padding: 8px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  .dow { text-align: center; font-weight: 700; padding: 6px 0; font-size: .9rem; }
+  .dow.sun { color: #c0392b; }
+  .dow.sat { color: #2c6fbf; }
+  .cell {
+    background: var(--cell-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    min-height: 110px;
+    padding: 4px;
+    font-size: .78rem;
+    overflow: hidden;
+  }
+  .cell.other-month { background: transparent; border-style: dashed; opacity: .45; }
+  .cell.today { border: 2px solid var(--accent); background: var(--accent-soft); }
+  .daynum { font-weight: 700; margin-bottom: 4px; }
+  .daynum.sun { color: #c0392b; }
+  .daynum.sat { color: #2c6fbf; }
+  .event {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    border-radius: 3px;
+    padding: 2px 4px;
+    margin-bottom: 3px;
+    line-height: 1.25;
+  }
+  .event a { color: inherit; text-decoration: none; font-weight: 600; }
+  .event a:hover { text-decoration: underline; }
+  .event .meta { color: var(--muted); font-size: .72rem; }
+  .event .groups { color: var(--accent); font-size: .72rem; font-weight: 600; }
+  #empty-note { text-align: center; color: var(--muted); padding: 24px; display: none; }
+</style>
+</head>
+<body>
+<header>
+  <button id="prevBtn" title="前の月">&laquo;</button>
+  <h1 id="monthLabel"></h1>
+  <button id="nextBtn" title="次の月">&raquo;</button>
+  <label id="upcomingToggle">
+    <input type="checkbox" id="upcomingChk" checked> 今月以降のみ
+  </label>
+</header>
+<div id="grid"></div>
+<div id="empty-note">この期間に予定はありません。</div>
+<script src="calendar_data.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var events = (typeof HP_EVENTS !== "undefined") ? HP_EVENTS : [];
+  var byDate = {};
+  events.forEach(function (ev) {
+    (byDate[ev.date] = byDate[ev.date] || []).push(ev);
+  });
+  Object.keys(byDate).forEach(function (d) {
+    byDate[d].sort(function (a, b) {
+      return (a.start || "").localeCompare(b.start || "");
+    });
+  });
+
+  var viewYear, viewMonth; // viewMonth: 0-11
+  var now = new Date();
+  viewYear = now.getFullYear();
+  viewMonth = now.getMonth();
+
+  var DOW = ["日", "月", "火", "水", "木", "金", "土"];
+
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+
+  function timeText(ev) {
+    if (ev.start) {
+      if (ev.end && ev.end !== ev.start) return ev.start + "〜" + ev.end;
+      return "開演 " + ev.start;
+    }
+    if (ev.label) return ev.label;
+    return "";
+  }
+
+  function render() {
+    var grid = document.getElementById("grid");
+    grid.innerHTML = "";
+    document.getElementById("monthLabel").textContent = viewYear + "年 " + (viewMonth + 1) + "月";
+
+    var firstDow = new Date(viewYear, viewMonth, 1).getDay();
+    var daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    var daysInPrev = new Date(viewYear, viewMonth, 0).getDate();
+    var totalCells = Math.ceil((firstDow + daysInMonth) / 7) * 7;
+
+    DOW.forEach(function (name, i) {
+      var d = document.createElement("div");
+      d.className = "dow" + (i === 0 ? " sun" : i === 6 ? " sat" : "");
+      d.textContent = name;
+      grid.appendChild(d);
+    });
+
+    var upcomingOnly = document.getElementById("upcomingChk").checked;
+    var todayStr = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
+    var shown = 0;
+
+    for (var i = 0; i < totalCells; i++) {
+      var dayNum, cellClass = "cell", iso;
+      if (i < firstDow) {
+        dayNum = daysInPrev - firstDow + 1 + i;
+        var pm = viewMonth === 0 ? 12 : viewMonth;
+        var py = viewMonth === 0 ? viewYear - 1 : viewYear;
+        iso = py + "-" + pad(pm) + "-" + pad(dayNum);
+        cellClass += " other-month";
+      } else if (i >= firstDow + daysInMonth) {
+        dayNum = i - firstDow - daysInMonth + 1;
+        var nm = viewMonth === 11 ? 1 : viewMonth + 2;
+        var ny = viewMonth === 11 ? viewYear + 1 : viewYear;
+        iso = ny + "-" + pad(nm) + "-" + pad(dayNum);
+        cellClass += " other-month";
+      } else {
+        dayNum = i - firstDow + 1;
+        iso = viewYear + "-" + pad(viewMonth + 1) + "-" + pad(dayNum);
+        if (iso === todayStr) cellClass += " today";
+      }
+
+      var dow = i % 7;
+      var cell = document.createElement("div");
+      cell.className = cellClass;
+      var num = document.createElement("div");
+      num.className = "daynum" + (dow === 0 ? " sun" : dow === 6 ? " sat" : "");
+      num.textContent = dayNum;
+      cell.appendChild(num);
+
+      var dayEvents = byDate[iso] || [];
+      if (upcomingOnly && iso < todayStr) dayEvents = [];
+      if (dayEvents.length) shown += dayEvents.length;
+
+      dayEvents.forEach(function (ev) {
+        var div = document.createElement("div");
+        div.className = "event";
+        var html = "";
+        var titleHtml = ev.link
+          ? '<a href="' + esc(ev.link) + '" target="_blank" rel="noopener">' + esc(ev.title) + "</a>"
+          : esc(ev.title);
+        html += "<div>" + titleHtml + "</div>";
+        var t = timeText(ev);
+        if (t) html += '<div class="meta">' + esc(t) + "</div>";
+        if (ev.note) html += '<div class="meta">' + esc(ev.note) + "</div>";
+        if (ev.groups && ev.groups.length) {
+          html += '<div class="groups">' + esc(ev.groups.join(" / ")) + "</div>";
+        }
+        div.innerHTML = html;
+        cell.appendChild(div);
+      });
+      grid.appendChild(cell);
+    }
+
+    document.getElementById("empty-note").style.display = shown ? "none" : "block";
+  }
+
+  document.getElementById("prevBtn").addEventListener("click", function () {
+    viewMonth--; if (viewMonth < 0) { viewMonth = 11; viewYear--; } render();
+  });
+  document.getElementById("nextBtn").addEventListener("click", function () {
+    viewMonth++; if (viewMonth > 11) { viewMonth = 0; viewYear++; } render();
+  });
+  document.getElementById("upcomingChk").addEventListener("change", render);
+
+  render();
+})();
+</script>
+</body>
+</html>

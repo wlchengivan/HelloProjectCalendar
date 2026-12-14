@@ -1,0 +1,47 @@
+{
+  "isUpdate": false,
+  "isFc": false,
+  "artistsSearch": [
+    585
+  ],
+  "membersSearch": [
+    462,
+    496,
+    524,
+    540,
+    541,
+    591,
+    592,
+    593,
+    665,
+    708,
+    709
+  ],
+  "tags": [
+    "BEYOOOOONDS"
+  ],
+  "date": "2026-04-23",
+  "schedule": {
+    "label": "毎週木曜日",
+    "start": "16:00",
+    "end": "16:30"
+  },
+  "status": null,
+  "category": "TV",
+  "title": {
+    "type": "plain",
+    "content": "群馬テレビ「うたなびMAX！！」"
+  },
+  "note": {
+    "type": "plain",
+    "content": "※アシスタントMCとしてメンバー交代で出演。\n※各局の放送日時は変更になる場合があります。"
+  },
+  "link": {
+    "link": "https://www.utanavi-max.com/",
+    "targetBlank": true
+  },
+  "calendar": {
+    "google": null,
+    "ical": null
+  }
+}
