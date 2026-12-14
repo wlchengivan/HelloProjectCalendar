@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+# scratch dumps from scraper investigation
+out_*.txt
+use_*.txt
+schedule_adapter.txt
+schedule_js.txt
+homepage_raw.html
+schedule_raw.html
+*.json
+!package.json
